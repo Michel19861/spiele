@@ -53,7 +53,10 @@ h1{font-weight:800;font-size:clamp(40px,12.5vw,58px);line-height:.95;margin:0;co
 .dlg dl{display:grid;grid-template-columns:1fr auto;gap:4px 12px;margin:0;font-size:19px}.dlg dd{margin:0;font-weight:800;text-align:right}
 #over dl :nth-child(-n+2){font-size:30px;font-weight:800}
 .dlg button:not(.go){background:#dfe8ee}
-@media(max-height:640px){.scr{padding-top:12px;padding-bottom:12px}h1{font-size:32px}h1+#rec{margin-top:6px;font-size:14px}.pick,#cols,#lvl{margin-bottom:8px}.pick b{font-size:20px}.pick span{font-size:14px;display:block;line-height:1.15}#cols button{width:36px;min-height:36px}#lvl small{display:none}#lvl button{min-height:44px}#home .go{min-height:54px}}
+#stand{min-height:44px;margin-top:12px;font-size:16px;background:#fffdf6cc}
+#scode,#sein{display:block;width:100%;font:800 18px/1.3 Jost,sans-serif;color:var(--ink);-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;overflow-wrap:anywhere}
+#scode{background:#fff3cf;border-radius:10px;padding:10px 12px}#sein{border:2px solid var(--ink);border-radius:10px;padding:10px 12px;background:#fff}#sinfo:empty{display:none}
+@media(max-height:640px){#stand{margin-top:8px}.scr{padding-top:12px;padding-bottom:12px}h1{font-size:32px}h1+#rec{margin-top:6px;font-size:14px}.pick,#cols,#lvl{margin-bottom:8px}.pick b{font-size:20px}.pick span{font-size:14px;display:block;line-height:1.15}#cols button{width:36px;min-height:36px}#lvl small{display:none}#lvl button{min-height:44px}#home .go{min-height:54px}}
 /* Web-App: Platz für Kamera-Aussparung, kein Kopieren-Menü */
 body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;overscroll-behavior:none}
 #hud{padding-top:calc(14px + env(safe-area-inset-top))}#pow{top:calc(86px + env(safe-area-inset-top))}
@@ -69,8 +72,10 @@ body{-webkit-touch-callout:none;-webkit-text-size-adjust:100%;overscroll-behavio
   <div id="cols"></div>
   <div id="lvl" role="group" aria-label="Schwierigkeit"></div>
   <button class="go" id="start">Losfahren</button>
+  <button id="stand">Spielstand sichern oder laden</button>
 </main>
 <div class="scr dlg" id="help" hidden><div><h2>So fährst du</h2><p><b>Links oder rechts wischen:</b> Spur wechseln</p><p><b>Hoch wischen:</b> springen, über Baustellen</p><p><b>Runter wischen:</b> tieferlegen, unter Schranken durch</p><p>Über die Rampe kommst du auf den Autotransporter. Streifst du ein Auto, kommt der Abschlepper. Beim zweiten Mal hat er dich.</p><button class="go" id="helpgo">Alles klar</button></div></div>
+<div class="scr dlg" id="sich" hidden><div><h2>Spielstand</h2><p>Dein Code. Kopieren und zum Beispiel an dich selbst schicken:</p><output id="scode"></output><button id="skop">Code kopieren</button><p>Code von früher oder von einem anderen Handy:</p><input id="sein" aria-label="Code eingeben" placeholder="WOB-…" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go" id="slad">Laden</button><p id="sinfo" role="status"></p><button id="szu">Zurück</button></div></div>
 <div class="scr dlg" id="paused" hidden><div><h2>Kurze Rast</h2><button class="go" id="resume">Weiterfahren</button><button id="psnd"></button><button id="quit">Zur Garage</button></div></div>
 <div class="scr dlg" id="over" hidden><div><h2 id="ot"></h2><dl id="od"></dl><button class="go" id="again">Nochmal</button><button id="garage">Zur Garage</button></div></div>
 <script src="three.min.js"></script>
@@ -81,7 +86,13 @@ const $=i=>document.getElementById(i),T=THREE,R=Math.random,rnd=(a,b)=>a+R()*(b-
 let sv={best:0,rek:null,lvl:1,caps:0,own:[0],car:0,col:0,snd:true,seen:false};
 try{sv={...sv,...JSON.parse(localStorage.getItem('wob')||'{}')}}catch(e){}
 if(!sv.rek)sv.rek=[0,sv.best,0];
-const save=()=>{try{localStorage.setItem('wob',JSON.stringify(sv))}catch(e){}};
+let sok=true;const save=()=>{try{localStorage.setItem('wob',JSON.stringify(sv));sok=true}catch(e){sok=false}};
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch(e){}
+/* Spielstand als Text: Radkappen, Autos als Bits, Rekorde, Prüfzahl. Laden nimmt immer das Bessere, es geht nichts verloren. */
+const quer=a=>a.reduce((s,x,i)=>(s*31+x+i*7)%46655,17);
+const code=()=>{const a=[sv.caps,sv.own.reduce((m,i)=>m|1<<i,1),...sv.rek];return'WOB-'+[...a,quer(a)].map(x=>x.toString(36)).join('-').toUpperCase()};
+const laden=s=>{const m=/WOB((?:-[0-9A-Z]{1,8}){6})(?![0-9A-Z-])/.exec(s.toUpperCase().replace(/[\u2010-\u2015]/g,'-'));if(!m)return false;const a=m[1].slice(1).split('-').map(x=>parseInt(x,36)),q=a.pop();if(quer(a)!==q)return false;
+  sv.caps=Math.max(sv.caps,a[0]);sv.own=CARS.map((_,i)=>i).filter(i=>a[1]>>i&1||sv.own.includes(i));sv.rek=sv.rek.map((x,i)=>Math.max(x,a[2+i]));save();return true};
 /* ---------- Modellbau: viele Formen, ein Netz ---------- */
 class Mo{
   constructor(){this.p=[];this.n=[];this.c=[]}
@@ -355,7 +366,7 @@ function loop(n){requestAnimationFrame(loop);const raw=(n-last)/1000;last=n;cons
   if(S==='run'&&raw<.3){slow+=raw;if(++cnt===90){const a=slow/90;cnt=slow=0;if(a>.026){if(pr>1.25){pr=1.25;size()}else if(sun.castShadow){sun.castShadow=false}else if(pr>.8){pr=.8;size()}}}}
   let r=dt;while(r>0){const h=Math.min(r,.017);step(h);r-=h}draw(dt)}
 /* ---------- Bedienung ---------- */
-const show=(...i)=>['home','help','paused','over','hud'].forEach(k=>$(k).hidden=!i.includes(k));
+const show=(...i)=>['home','help','sich','paused','over','hud'].forEach(k=>$(k).hidden=!i.includes(k));
 function home(){S='home';shown=sv.own.includes(shown)?shown:sv.car;reset();setCar();$('pow').innerHTML=lastPow='';$('msg').style.opacity=0;cp.set(0,2.5,7);show('home');garage()}
 function garage(){const c=CARS[shown],own=sv.own.includes(shown);$('cname').textContent=c.n;$('cinfo').textContent=c.t;
   $('rec').textContent=`${sv.caps.toLocaleString('de-DE')} Radkappen · ${sv.own.length}/${CARS.length} Autos`+(sv.rek[sv.lvl]?` · Rekord ${sv.rek[sv.lvl].toLocaleString('de-DE')}`:'');
@@ -369,6 +380,10 @@ $('cols').onclick=e=>{const b=e.target.closest('button');if(b){sv.col=+b.dataset
 function run(){audio();reset();S='run';show('hud');msg(Z[0].n)}
 $('start').onclick=()=>{audio();if(!sv.own.includes(shown)){const c=CARS[shown];if(sv.caps<c.p)return;sv.caps-=c.p;sv.own.push(shown);sv.car=shown;save();[523,659,784,1046].forEach((f,i)=>tone(f,.15,'square',.1,0,i*.08));return garage()}
   if(!sv.seen){show('help');return}run()};
+$('stand').onclick=()=>{save();$('scode').textContent=code();$('sein').value='';$('sinfo').textContent=sok?'':'Achtung: Dieser Browser speichert nichts. Ist vielleicht ein privater Tab offen?';show('sich')};
+$('skop').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(code());ok=true}catch(e){try{const a=getSelection();a.selectAllChildren($('scode'));ok=document.execCommand('copy');a.removeAllRanges()}catch(e){}}$('sinfo').textContent=ok?'Kopiert!':'Bitte den Code gedrückt halten und kopieren.'};
+$('slad').onclick=()=>{const ok=laden($('sein').value);if(ok){$('scode').textContent=code();$('sein').value='';$('sein').blur()}$('sinfo').textContent=ok?`Geladen: ${sv.own.length} Autos, ${sv.caps.toLocaleString('de-DE')} Radkappen.`:'Der Code stimmt nicht. Bitte komplett kopieren, von WOB bis zum Ende.'};
+$('szu').onclick=()=>home();
 $('helpgo').onclick=()=>{sv.seen=true;save();run()};
 const pause=()=>{if(S!=='run')return;S='pause';$('psnd').textContent=sv.snd?'Ton ausschalten':'Ton einschalten';show('hud','paused')};
 $('pause').onclick=pause;$('resume').onclick=()=>{S='run';show('hud');audio()};$('psnd').onclick=()=>{sv.snd=!sv.snd;save();audio();$('psnd').textContent=sv.snd?'Ton ausschalten':'Ton einschalten'};
@@ -381,11 +396,14 @@ addEventListener('pointermove',e=>{if(!dn||S!=='run')return;const x=e.clientX-sx
 addEventListener('pointerup',()=>dn=false);addEventListener('pointercancel',()=>dn=false);
 addEventListener('keydown',e=>{const f={ArrowLeft:left,a:left,ArrowRight:right,d:right,ArrowUp:jump,w:jump,' ':jump,ArrowDown:duck,s:duck,Escape:()=>S==='pause'?$('resume').click():pause(),p:pause}[e.key];if(f&&(S==='run'||S==='pause')){e.preventDefault();f()}});
 /* Zurück-Taste in der Handy-App */
-window.appBack=()=>S==='run'?(pause(),1):S==='home'&&$('help').hidden?0:(S==='pause'?$('quit').click():home(),1);
+window.appBack=()=>S==='run'?(pause(),1):S==='home'&&$('help').hidden&&$('sich').hidden?0:(S==='pause'?$('quit').click():home(),1);
 reset();tint(Z[0],1);home();requestAnimationFrame(loop);
 }
 </script><script>
-if('serviceWorker'in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
+if('serviceWorker'in navigator){const w=navigator.serviceWorker,alt=!!w.controller;
+  w.register('../sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  // Neue Version da: auf der Startseite gleich neu laden, mitten im Spiel nie
+  w.addEventListener('controllerchange',()=>{const h=document.querySelector('#home');if(alt&&h&&h.getClientRects().length)location.reload()})}
 if(!(navigator.standalone||matchMedia('(display-mode:standalone)').matches)){
   const p=document.createElement('p'),i=/iPhone|iPad/.test(navigator.userAgent);p.id='inst';
   p.textContent=i?'Als App: unten auf Teilen tippen, dann „Zum Home-Bildschirm“.':'Als App: im Browser-Menü „Zum Startbildschirm hinzufügen“.';

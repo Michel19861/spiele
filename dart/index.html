@@ -263,7 +263,10 @@ window.claude?.hot?.snapshot(()=>({set,g,play:!$('game').hidden}));
 window.claude?.hot?.ready?window.claude.hot.ready(d=>boot(d||{})):boot(window.claude?.hot?.data??{});
 }
 </script><script>
-if('serviceWorker'in navigator)navigator.serviceWorker.register('../sw.js').catch(()=>{});
+if('serviceWorker'in navigator){const w=navigator.serviceWorker,alt=!!w.controller;
+  w.register('../sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+  // Neue Version da: auf der Startseite gleich neu laden, mitten im Spiel nie
+  w.addEventListener('controllerchange',()=>{const h=document.querySelector('#setup form');if(alt&&h&&h.getClientRects().length)location.reload()})}
 if(!(navigator.standalone||matchMedia('(display-mode:standalone)').matches)){
   const p=document.createElement('p'),i=/iPhone|iPad/.test(navigator.userAgent);p.id='inst';
   p.textContent=i?'Als App: unten auf Teilen tippen, dann „Zum Home-Bildschirm“.':'Als App: im Browser-Menü „Zum Startbildschirm hinzufügen“.';
